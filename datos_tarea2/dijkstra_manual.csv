@@ -1,0 +1,13 @@
+origen,destino,costo
+A,C,1
+A,D,3
+B,A,2
+B,D,5
+C,E,3
+C,T,9
+D,E,1
+D,T,6
+E,T,2
+S,A,6
+S,B,2
+S,C,7
