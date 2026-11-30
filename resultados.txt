@@ -1,0 +1,88 @@
+
+========================================================================
+PROBLEMA 1 - DTW
+========================================================================
+
+Instancia manual: X=[1.0, 2.0, 3.0, 8.0]  Y=[1.0, 3.0, 8.0]
+
+Tabla D[i][j] (flecha = predecesor elegido; ↖ diagonal, ↑ vertical, ← horizontal):
+                  j=1 (y=1)      j=2 (y=3)      j=3 (y=8)
+i=1 (x=1)               0              2 ←            9 ←
+i=2 (x=2)               1 ↑            1 ↖            7 ←
+i=3 (x=3)               3 ↑            1 ↖            6 ↖
+i=4 (x=8)              10 ↑            6 ↑            1 ↖
+
+Costo optimo D[4][3] = 1
+Alineamiento: (1,1) -> (2,1) -> (3,2) -> (4,3)
+  desglose: |1-1| + |2-1| + |3-3| + |8-8| = 1
+
+Verificacion exhaustiva: 25 alineamientos validos enumerados
+  costo minimo exhaustivo = 1  (COINCIDE con DP)
+  alineamientos de costo minimo: 2
+     (1,1) -> (2,2) -> (3,2) -> (4,3)
+     (1,1) -> (2,1) -> (3,2) -> (4,3)
+
+Sintetico 1 (dtw_n40.csv): n=40, m=50, costo minimo = 1.311
+  largo del alineamiento = 50 pares (entre max(n,m)=50 y n+m-1=89)
+  primeros pares: [(1, 1), (2, 2), (3, 3), (3, 4), (4, 5)] ... ultimos: [(38, 48), (39, 49), (40, 50)]
+  checks: camino valido, costo del camino = D[n][m], version 2 filas = D[n][m]  -> OK
+
+Sintetico 2 (dtw_n160.csv): n=160, m=200, costo minimo = 4.766
+  largo del alineamiento = 208 pares (entre max(n,m)=200 y n+m-1=359)
+  primeros pares: [(1, 1), (2, 2), (3, 3), (4, 4), (5, 5)] ... ultimos: [(158, 198), (159, 199), (160, 200)]
+  checks: camino valido, costo del camino = D[n][m], version 2 filas = D[n][m]  -> OK
+
+Tabla resumen DTW
+Instancia        n     m    Costo minimo
+Manual           4     3           1.000
+Sintetico 1     40    50           1.311
+Sintetico 2    160   200           4.766
+
+========================================================================
+PROBLEMA 2 - DIJKSTRA
+========================================================================
+
+Traza de la instancia manual:
+  FIJA  S  (d=0)
+        relaja S->A: d[A] ∞ -> 6  (pred[A]=S)
+        relaja S->B: d[B] ∞ -> 2  (pred[B]=S)
+        relaja S->C: d[C] ∞ -> 7  (pred[C]=S)
+  FIJA  B  (d=2)
+        relaja B->A: d[A] 6 -> 4  (pred[A]=B)
+        relaja B->D: d[D] ∞ -> 7  (pred[D]=B)
+  FIJA  A  (d=4)
+        relaja A->C: d[C] 7 -> 5  (pred[C]=A)
+        A->D: 7 no mejora estrictamente d[D]=7; se conserva pred[D]
+  FIJA  C  (d=5)
+        relaja C->E: d[E] ∞ -> 8  (pred[E]=C)
+        relaja C->T: d[T] ∞ -> 14  (pred[T]=C)
+  FIJA  D  (d=7)
+        D->E: 8 no mejora estrictamente d[E]=8; se conserva pred[E]
+        relaja D->T: d[T] 14 -> 13  (pred[T]=D)
+  FIJA  E  (d=8)
+        relaja E->T: d[T] 13 -> 10  (pred[T]=E)
+  FIJA  T  (d=10)
+
+Orden de fijacion: S(0), B(2), A(4), C(5), D(7), E(8), T(10)
+Distancias finales: {'A': 4, 'B': 2, 'C': 5, 'D': 7, 'E': 8, 'S': 0, 'T': 10}
+Predecesores     : {'A': 'B', 'B': 'S', 'C': 'A', 'D': 'B', 'E': 'C', 'S': None, 'T': 'E'}
+
+Manual (dijkstra_manual.csv): |V|=7, |E|=12, alcanzables desde S=7
+  camino S->T: S -> B -> A -> C -> E -> T
+  suma de pesos: 2 + 2 + 1 + 3 + 2 = 10  (d[T]=10, Bellman-Ford=10) -> OK
+
+Sintetico 1 (dijkstra_n60.csv): |V|=60, |E|=240, alcanzables desde S=60
+  camino S->T: S -> V1 -> V12 -> T
+  suma de pesos: 6 + 1 + 6 = 13  (d[T]=13, Bellman-Ford=13) -> OK
+
+Sintetico 2 (dijkstra_n240.csv): |V|=240, |E|=960, alcanzables desde S=240
+  camino S->T: S -> V220 -> V159 -> T
+  suma de pesos: 8 + 8 + 10 = 26  (d[T]=26, Bellman-Ford=26) -> OK
+
+Tabla resumen Dijkstra
+Instancia      |V|   |E|    Costo S->T
+Manual           7    12            10
+Sintetico 1     60   240            13
+Sintetico 2    240   960            26
+
+Todas las verificaciones pasaron.
