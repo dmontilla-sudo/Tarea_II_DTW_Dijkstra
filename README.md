@@ -23,7 +23,6 @@ Implementación en Python de dos estrategias de diseño de algoritmos aplicadas 
 ├── dijkstra.py               # Problema 2: Dijkstra
 ├── ejecutar_pruebas.py       # Ejecuta y verifica las 6 instancias
 ├── resultados.txt            # Salida de referencia de ejecutar_pruebas.py
-├── grafo_azul.png            # Figura del grafo de la instancia manual
 └── datos_tarea2/             # Se crea al ejecutar el generador
     ├── dtw_manual.csv
     ├── dtw_n40.csv
