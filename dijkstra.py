@@ -1,6 +1,18 @@
 #!/usr/bin/env python3
 """Problema 2: Dijkstra con listas de adyacencia y heap binario (heapq).
 
+Implementacion propia: heapq solo aporta la estructura de heap binario.
+El heap guarda tuplas (distancia, nombre). Cada mejora estricta inserta una
+nueva entrada; al extraer se descartan las entradas obsoletas o ya fijadas
+(eliminacion perezosa). El heap tiene a lo mas |E| + 1 entradas.
+
+Desempates exigidos por el enunciado:
+  * Con igual distancia tentativa se fija primero el vertice de nombre
+    alfabeticamente menor (comparacion lexicografica de la tupla).
+  * Si una relajacion no mejora ESTRICTAMENTE, se conserva el predecesor.
+
+El algoritmo rechaza pesos negativos, pues con ellos la eleccion greedy
+deja de ser segura.
 """
 import csv
 import heapq
@@ -9,27 +21,37 @@ from pathlib import Path
 INF = float('inf')
 
 
+def construir_grafo(aristas):
+    """Construye listas de adyacencia a partir de (u, v, w).
+    Lanza ValueError si hay un peso negativo."""
+    ady = {}
+    for u, v, w in aristas:
+        if w < 0:
+            raise ValueError(f'Peso negativo en {u}->{v}: Dijkstra no aplica')
+        ady.setdefault(u, []).append((v, w))
+        ady.setdefault(v, [])
+    return ady
+
+
 def leer_grafo(ruta):
-    """Lee origen,destino,costo y construye listas de adyacencia.
-    Devuelve (adyacencia, lista de aristas)."""
-    ady, aristas = {}, []
+    """Lee origen,destino,costo. Devuelve (adyacencia, lista de aristas)."""
     with Path(ruta).open(encoding='utf-8') as f:
-        for fila in csv.DictReader(f):
-            u, v, w = fila['origen'], fila['destino'], int(fila['costo'])
-            if w < 0:
-                raise ValueError(f'Peso negativo en {u}->{v}: Dijkstra no aplica')
-            ady.setdefault(u, []).append((v, w))
-            ady.setdefault(v, [])
-            aristas.append((u, v, w))
-    return ady, aristas
+        aristas = [(fila['origen'], fila['destino'], int(fila['costo']))
+                   for fila in csv.DictReader(f)]
+    return construir_grafo(aristas), aristas
 
 
 def dijkstra(ady, fuente, traza=None):
     """Distancias minimas desde `fuente` a todos los vertices.
 
     Devuelve (dist, pred, orden_fijacion). Si `traza` es una lista, se le
-    agregan los eventos ('fija', u, d) y ('relaja', u, v, d_antigua, d_nueva).
+    agregan los eventos ('fija', u, d), ('relaja', u, v, d_antigua, d_nueva)
+    y ('sin_mejora', u, v, d_actual, d_propuesta).
     """
+    for u in ady:
+        for _, w in ady[u]:
+            if w < 0:
+                raise ValueError('Dijkstra requiere pesos no negativos')
     dist = {v: INF for v in ady}
     pred = {v: None for v in ady}
     fijado = {v: False for v in ady}
@@ -39,7 +61,7 @@ def dijkstra(ady, fuente, traza=None):
 
     while heap:
         d, u = heapq.heappop(heap)
-        if fijado[u]:            # entrada obsoleta (lazy deletion)
+        if fijado[u]:            # entrada obsoleta (eliminacion perezosa)
             continue
         fijado[u] = True         # eleccion greedy: menor distancia tentativa
         orden.append((u, d))
@@ -61,7 +83,7 @@ def dijkstra(ady, fuente, traza=None):
 
 
 def camino(pred, fuente, destino):
-    """Recupera el camino fuente -> destino siguiendo predecesores."""
+    """Recupera el camino fuente -> destino siguiendo predecesores. O(|V|)."""
     if destino != fuente and pred.get(destino) is None:
         return None
     ruta = [destino]
@@ -72,7 +94,7 @@ def camino(pred, fuente, destino):
 
 
 def peso_camino(ady, ruta):
-    """Suma los pesos de las aristas del camino (verificacion independiente)."""
+    """Suma los pesos originales de las aristas del camino."""
     total = 0
     for u, v in zip(ruta, ruta[1:]):
         pesos = [w for x, w in ady[u] if x == v]
@@ -99,10 +121,9 @@ def bellman_ford(aristas, vertices, fuente):
 
 if __name__ == '__main__':
     import sys
-    ruta_csv = sys.argv[1] if len(sys.argv) > 1 else 'datos_tarea2/dijkstra_n240.csv'
+    ruta_csv = sys.argv[1] if len(sys.argv) > 1 else 'datos_tarea2/dijkstra_manual.csv'
     ady, aristas = leer_grafo(ruta_csv)
     dist, pred, _ = dijkstra(ady, 'S')
     r = camino(pred, 'S', 'T')
     print(f'|V|={len(ady)} |E|={len(aristas)} costo S->T={dist["T"]}')
-    print('camino:', ' -> '.join(r))
-    
+    print('camino:', ' -> '.join(r) if r else 'T no alcanzable')

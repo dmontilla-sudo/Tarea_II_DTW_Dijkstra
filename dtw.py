@@ -1,14 +1,26 @@
 #!/usr/bin/env python3
 """Problema 1: Dynamic Time Warping (programacion dinamica).
 
+Subproblema: D[i][j] = costo minimo de un alineamiento desde (1,1) hasta (i,j).
+Respuesta: D[n][m].
+
+Casos base (fila y columna auxiliares):
+    D[0][0] = 0,  D[i][0] = INF (i > 0),  D[0][j] = INF (j > 0).
+Recurrencia (1 <= i <= n, 1 <= j <= m):
+    D[i][j] = |x_i - y_j| + min(D[i-1][j-1], D[i-1][j], D[i][j-1]).
+
+Reconstruccion: desde (n,m) se elige el predecesor de menor costo acumulado
+con prioridad diagonal, vertical y horizontal. La funcion min de Python
+conserva el primer elemento en caso de empate, por lo que basta listar los
+candidatos en ese orden.
+
+Python indexa desde cero: x_i corresponde a x[i-1].
+Solo se usa la biblioteca estandar.
 """
 import csv
 from pathlib import Path
 
 INF = float('inf')
-
-# Codigos de predecesor (en el orden de prioridad pedido)
-DIAG, VERT, HORIZ = 'D', 'V', 'H'
 
 
 def leer_series(ruta):
@@ -18,51 +30,40 @@ def leer_series(ruta):
         for fila in csv.DictReader(f):
             datos[fila['serie']].append((int(fila['indice']), float(fila['valor'])))
     x = [v for _, v in sorted(datos['X'])]
-    #print(x) # valor de cada x
     y = [v for _, v in sorted(datos['Y'])]
-    #print(y) # valor de cada y
     return x, y
 
 
 def costo_local(x, y, i, j):
     """c(i,j) = |x_i - y_j| con indices 1-based."""
-    #Subestructura optima a (i-1, j-1), (i-1, j), (i, j-1)
     return abs(x[i - 1] - y[j - 1])
 
 
 def dtw(x, y):
-    """Calcula la tabla D (fila/columna 0 como borde: D[0][0]=0, resto INF)
-    y la tabla de predecesores P. Tiempo Theta(n*m), espacio Theta(n*m)."""
+    """Llena la tabla D de (n+1) x (m+1) por filas.
+    Tiempo Theta(nm), espacio Theta(nm)."""
     n, m = len(x), len(y)
     if n == 0 or m == 0:
         raise ValueError('Las series deben ser no vacias')
     D = [[INF] * (m + 1) for _ in range(n + 1)]
-    P = [[None] * (m + 1) for _ in range(n + 1)]
     D[0][0] = 0
     for i in range(1, n + 1):
         for j in range(1, m + 1):
-            c = abs(x[i-1] - y[j-1])
-            mejor, paso = D[i-1][j-1], DIAG
-            if D[i-1][j] < mejor:
-                mejor, paso = D[i-1][j], VERT
-            if D[i][j-1] < mejor:
-                mejor, paso = D[i][j-1], HORIZ
-            D[i][j] = c + mejor
-            P[i][j] = paso
-    return D, P
+            D[i][j] = costo_local(x, y, i, j) + min(D[i - 1][j - 1],   # diagonal
+                                                    D[i - 1][j],       # vertical
+                                                    D[i][j - 1])       # horizontal
+    return D
 
-def reconstruir(P, n, m):
-    """Recorre los predecesores desde (n,m) hasta (1,1). Theta(n+m)."""
+
+def reconstruir(D, n, m):
+    """Retroceso desde (n,m) hasta (1,1). En cada paso se elige el
+    predecesor de menor costo acumulado; ante empate, min conserva el
+    primero de la lista (diagonal, vertical, horizontal). Theta(n+m)."""
     camino = [(n, m)]
     i, j = n, m
     while (i, j) != (1, 1):
-        paso = P[i][j]
-        if paso == DIAG:
-            i, j = i - 1, j - 1
-        elif paso == VERT:
-            i -= 1
-        else:
-            j -= 1
+        candidatos = [(i - 1, j - 1), (i - 1, j), (i, j - 1)]
+        i, j = min(candidatos, key=lambda p: D[p[0]][p[1]])
         camino.append((i, j))
     camino.reverse()
     return camino
@@ -81,26 +82,28 @@ def es_alineamiento_valido(camino, n, m):
 
 
 def dtw_costo_lineal(x, y):
-    """Solo el costo minimo usando dos filas: espacio Theta(min(n,m))."""
+    """Solo el costo minimo usando dos filas. Las columnas recorren la
+    secuencia mas corta: espacio auxiliar Theta(min(n,m)), tiempo Theta(nm).
+    No permite reconstruir el camino."""
     if len(y) > len(x):
-        x, y = y, x               # la fila recorre la serie mas corta
+        x, y = y, x
     m = len(y)
-    anterior = [INF] * (m + 1)
+    anterior = [0] + [INF] * m          # fila auxiliar 0
     for i in range(1, len(x) + 1):
-        actual = [INF] * (m + 1)
+        actual = [INF] * (m + 1)        # columna auxiliar 0 = INF
         for j in range(1, m + 1):
-            c = abs(x[i - 1] - y[j - 1])
-            if i == 1 and j == 1:
-                actual[j] = c
-            else:
-                actual[j] = c + min(anterior[j - 1], anterior[j], actual[j - 1])
+            actual[j] = abs(x[i - 1] - y[j - 1]) + min(anterior[j - 1],
+                                                       anterior[j],
+                                                       actual[j - 1])
         anterior = actual
     return anterior[m]
 
 
 def enumerar_alineamientos(n, m):
-    """Genera todos los alineamientos validos de (1,1) a (n,m) (fuerza bruta).
-    Su cantidad es el numero de Delannoy D(n-1, m-1): exponencial."""
+    """Genera todos los alineamientos validos de (1,1) a (n,m) explorando
+    recursivamente los tres pasos y descartando los que salen de la tabla.
+    Cada alineamiento corresponde a una unica secuencia de decisiones, por
+    lo que no hay duplicados. Cantidad: numero de Delannoy D(n-1, m-1)."""
     def rec(i, j, camino):
         if (i, j) == (n, m):
             yield list(camino)
@@ -114,42 +117,38 @@ def enumerar_alineamientos(n, m):
     yield from rec(1, 1, [(1, 1)])
 
 
-def dtw_exhaustivo(x, y):
+def dtw_exhaustivo(x, y, tol=1e-9):
     """Devuelve (costo minimo, cantidad de alineamientos, caminos optimos)."""
     mejor, optimos, total = INF, [], 0
     for camino in enumerar_alineamientos(len(x), len(y)):
         total += 1
         c = costo_camino(x, y, camino)
-        if c < mejor - 1e-12:
+        if c < mejor - tol:
             mejor, optimos = c, [camino]
-        elif abs(c - mejor) <= 1e-12:
+        elif abs(c - mejor) <= tol:
             optimos.append(camino)
     return mejor, total, optimos
 
 
-def formatear_tabla(D, P, x, y):
-    """Tabla D en texto, con la flecha del predecesor elegido."""
+def formatear_tabla(D, x, y, camino):
+    """Tabla D en texto; las celdas del alineamiento se marcan con *."""
     n, m = len(x), len(y)
-    flecha = {DIAG: '↖', VERT: '↑', HORIZ: '←', None: ' '}
-    def fmt(v):
-        return f'{v:g}'
-    ancho = 9
-    lineas = [' ' * 12 + ''.join(f'j={j} (y={fmt(y[j-1])})'.rjust(ancho + 6)
+    en_camino = set(camino)
+    lineas = [' ' * 12 + ''.join(f'y{j}={y[j-1]:g}'.rjust(10)
                                  for j in range(1, m + 1))]
     for i in range(1, n + 1):
-        celdas = ''.join(f'{fmt(D[i][j])} {flecha[P[i][j]]}'.rjust(ancho + 6)
+        celdas = ''.join((f'{D[i][j]:g}' + ('*' if (i, j) in en_camino else ' ')).rjust(10)
                          for j in range(1, m + 1))
-        lineas.append(f'i={i} (x={fmt(x[i-1])})'.ljust(12) + celdas)
+        lineas.append(f'x{i}={x[i-1]:g}'.ljust(12) + celdas)
     return '\n'.join(lineas)
 
 
 if __name__ == '__main__':
     import sys
-    #cambiar el archivo dtw_n160.csv a n40 y manual
-    ruta = sys.argv[1] if len(sys.argv) > 1 else 'datos_tarea2/dtw_n160.csv'
+    ruta = sys.argv[1] if len(sys.argv) > 1 else 'datos_tarea2/dtw_manual.csv'
     x, y = leer_series(ruta)
-    D, P = dtw(x, y)
-    camino = reconstruir(P, len(x), len(y))
-    print(f'n={len(x)} m={len(y)} costo={D[len(x)][len(y)]:.6g}')
-    #print('camino:', camino)
-    print(len(camino), 'pasos')
+    n, m = len(x), len(y)
+    D = dtw(x, y)
+    camino = reconstruir(D, n, m)
+    print(f'n={n} m={m} costo={D[n][m]:.6g} longitud={len(camino)}')
+    print('camino:', ' -> '.join(f'({i},{j})' for i, j in camino))
