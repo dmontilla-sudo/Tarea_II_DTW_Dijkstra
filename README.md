@@ -13,7 +13,7 @@ Implementación en Python de dos estrategias de diseño de algoritmos aplicadas 
 
 - Python 3.8 o superior.
 - Solo se usa la biblioteca estándar (`csv`, `heapq`, `pathlib`, `argparse`). No hay que instalar nada.
-- `heapq` se usa únicamente como estructura de heap binario. La lógica de Dijkstra es una implementación propia y no se usan bibliotecas como `networkx`.
+- `heapq` se usa únicamente como estructura de heap binario. La lógica de Dijkstra no se usa bibliotecas como `networkx`.
 
 ## Estructura del repositorio
 
